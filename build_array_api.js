@@ -1,104 +1,76 @@
-const formatDateOffset = (days) => {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
+const BASE_URL = "https://matthew-dean-brown.github.io/lifechoices_api/index.json";
+const TODAY = new Date("2026-12-01"); // Treat 1 December 2026 as today's date
 
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
+async function buildArraysFromAPI() {
+  try {
+    const response = await fetch(BASE_URL);
 
-  return `${year}-${month}-${day}`;
-};
+    if (!response.ok) {
+      throw new Error(`API request failed with status ${response.status}`);
+    }
 
-const books = [
-  { title: "Things Fall Apart", genre: "Historical Fiction", available: 2 },
-  { title: "Dune", genre: "Science Fiction", available: 0 },
-  { title: "Kindred", genre: "Science Fiction", available: 3 },
-  { title: "Circe", genre: "Fantasy", available: 0 },
-];
+    const data = await response.json();
+    const books = data.books;
+    const members = data.members;
+    const loans = data.loans;
 
-const members = [
-  { id: 1, firstName: "Ada", lastName: "Lovelace" },
-  { id: 2, firstName: "Grace", lastName: "Hopper" },
-  { id: 3, firstName: "Katherine", lastName: "Johnson" },
-];
-
-const loans = [
-  { memberId: 1, returned: false, dueDate: formatDateOffset(-1) },
-  { memberId: 1, returned: false, dueDate: formatDateOffset(0) },
-  { memberId: 2, returned: true, dueDate: formatDateOffset(-3) },
-  { memberId: 2, returned: false, dueDate: formatDateOffset(7) },
-];
-
-const bookSummaries = [];
-
-books.forEach((book) => {
-  bookSummaries.push({
-    title: book.title,
-    genre: book.genre,
-  });
-});
-
-console.log(bookSummaries);
-
-const memberNames = members.map(
-  (member) => `${member.firstName} ${member.lastName}`,
-);
-
-console.log(memberNames);
-
-const uniqueGenres = [...new Set(books.map((book) => book.genre))];
-
-console.log(uniqueGenres);
-
-const outOfStockBooks = books.filter((book) => book.available === 0);
-
-console.log(outOfStockBooks);
-
-const now = new Date();
-const today = [
-  now.getFullYear(),
-  String(now.getMonth() + 1).padStart(2, "0"),
-  String(now.getDate()).padStart(2, "0"),
-].join("-");
-
-const overdueLoans = loans.filter(
-  (loan) => !loan.returned && loan.dueDate < today,
-);
-
-console.log(overdueLoans);
-
-const memberLoanTotals = members.map((member) => {
-  const totalLoans = loans.filter((loan) => loan.memberId === member.id).length;
-
-  return {
-    name: `${member.firstName} ${member.lastName}`,
-    totalLoans,
-  };
-});
-
-console.log(memberLoanTotals);
-
-if (typeof document !== "undefined") {
-  const genreList = document.getElementById("genreList");
-
-  if (genreList) {
-    const escapeHtml = (value) =>
-      String(value).replace(/[&<>"']/g, (character) => {
-        const entities = {
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        };
-
-        return entities[character];
+    // Create an empty array and use forEach() and push() to fill it with { title, genre } objects from the books.
+    const bookTitleAndGenre = [];
+    books.forEach((book) => {
+      bookTitleAndGenre.push({
+        title: book.title,
+        genre: book.genre
       });
+    });
+    console.log("1. Books { title, genre }:", bookTitleAndGenre);
 
-    genreList.innerHTML = `
-      <ul>
-        ${uniqueGenres.map((genre) => `<li>${escapeHtml(genre)}</li>`).join("")}
-      </ul>
-    `;
+    // Use map() to build an array of member full names.
+    const memberFullNames = members.map((member) =>
+      `${member.firstName} ${member.lastName}`
+    );
+    console.log("2. Member full names:", memberFullNames);
+
+    // Build an array of all the genres, with no duplicates.
+    const allGenres = [];
+    books.forEach((book) => {
+      if (!allGenres.includes(book.genre)) {
+        allGenres.push(book.genre);
+      }
+    });
+    console.log("3. Genres (no duplicates):", allGenres);
+
+    // Build an array of the books that are out of stock (available is 0).
+    const outOfStockBooks = books.filter((book) => book.available === 0);
+    console.log("4. Out of stock books:", outOfStockBooks);
+
+    // Build an array of overdue loans: not yet returned and due before today.
+    const overdueLoans = loans.filter((loan) => {
+      const isNotReturned = loan.returned === null;
+      const isDueBeforeToday = new Date(loan.due) < TODAY;
+      return isNotReturned && isDueBeforeToday;
+    });
+    console.log("5. Overdue loans:", overdueLoans);
+
+    // Combine the members and loans to build an array of { name, totalLoans } objects.
+    const memberLoanSummary = members.map((member) => {
+      const matchingLoans = loans.filter((loan) => loan.memberId === member.id);
+      return {
+        name: `${member.firstName} ${member.lastName}`,
+        totalLoans: matchingLoans.length
+      };
+    });
+    console.log("6. Member loan summary { name, totalLoans }:", memberLoanSummary);
+
+    // BONUS: display one of the arrays as an HTML list on the page.
+    const listElement = document.getElementById("book-list");
+    if (listElement) {
+      listElement.innerHTML = bookTitleAndGenre
+        .map((item) => `<li>${item.title} - ${item.genre}</li>`)
+        .join("");
+    }
+  } catch (error) {
+    console.error("Failed to fetch data from Library API:", error);
   }
 }
+
+buildArraysFromAPI();
